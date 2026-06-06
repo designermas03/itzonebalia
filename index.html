@@ -17,6 +17,31 @@
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Hind Siliguri', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
 
+        /* ══ LOADING SCREEN ══ */
+        #app-loading-screen {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            z-index: 99999;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: 18px; transition: opacity 0.4s;
+        }
+        #app-loading-screen.fade-out { opacity: 0; pointer-events: none; }
+        #app-loading-screen .ld-logo {
+            font-size: 36px; font-weight: 900; color: #fff; letter-spacing: 1px;
+        }
+        #app-loading-screen .ld-sub {
+            font-size: 14px; color: rgba(255,255,255,0.75);
+        }
+        #app-loading-screen .ld-spinner {
+            width: 40px; height: 40px;
+            border: 4px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: ldSpin 0.8s linear infinite;
+        }
+        @keyframes ldSpin { to { transform: rotate(360deg); } }
+
         /* ══════════════════════════════════════
            MOBILE LAYOUT (default, < 768px)
         ══════════════════════════════════════ */
@@ -537,6 +562,20 @@
     </style>
 </head>
 <body>
+<!-- ══ লোডিং স্ক্রিন — Median app এ blank screen ঠেকাতে ══ -->
+<div id="app-loading-screen">
+    <div class="ld-logo">আইটি জোন</div>
+    <div class="ld-spinner"></div>
+    <div class="ld-sub">অ্যাপ লোড হচ্ছে...</div>
+</div>
+<script>
+function hideLoadingScreen() {
+    var ls = document.getElementById('app-loading-screen');
+    if(ls) { ls.classList.add('fade-out'); setTimeout(function(){ ls.style.display='none'; }, 450); }
+}
+setTimeout(hideLoadingScreen, 5000); // সর্বোচ্চ ৫ সেকেন্ড
+</script>
+
 <div class="toast-container" id="toast-container"></div>
 
 <!-- ═══ DESKTOP TOP BAR ═══ -->
@@ -1351,6 +1390,7 @@ window._firebaseFallback = function() {
     }
     // auth-section নিশ্চিতভাবে দেখানো
     setTimeout(function() {
+        hideLoadingScreen();
         var authEl = document.getElementById('auth-section');
         if(authEl) {
             authEl.classList.remove('hidden');
@@ -1534,6 +1574,7 @@ function googleBtnHtml(type) {
 
 // Firebase Auth State পরিবর্তন হলে
 auth.onAuthStateChanged(user => {
+    hideLoadingScreen(); // Firebase ready — loading screen সরাও
     if(user) {
         firebaseUser = user;
         window.DB_KEY_CURRENT = 'it_zone_v3_db_' + user.uid;
@@ -5640,25 +5681,8 @@ self.addEventListener('fetch', e => {
 });
 `;
 
-    if('serviceWorker' in navigator) {
-        // same-origin SW blob
-        try {
-            const blob = new Blob([swCode], {type:'application/javascript'});
-            const swUrl = URL.createObjectURL(blob);
-            navigator.serviceWorker.register(swUrl)
-                .then(() => { console.log('[IT Zone] SW registered'); preCacheCDN(); })
-                .catch(err => {
-                    console.warn('[IT Zone] SW blob failed:', err.message);
-                    // Fallback: just pre-cache via fetch
-                    preCacheCDN();
-                });
-        } catch(e) {
-            preCacheCDN();
-        }
-    } else {
-        // No SW support — just pre-cache
-        preCacheCDN();
-    }
+    // Median/WebView এ blob SW কাজ করে না — শুধু CDN pre-cache করো
+    preCacheCDN();
 
     // অফলাইন হলে toast দেখাও (already handled in DOMContentLoaded, this is backup)
     window.addEventListener('online',  () => { if(typeof showToast==='function') showToast('🌐 অনলাইন হয়েছে!','success',2000); });
